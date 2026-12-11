@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rongta RP326 - Wi-Fi & OTG Hybrid Print</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); }
+    .container { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .badge.ok { background: rgba(22, 163, 74, 0.2); color: #4ade80; border: 1px solid #16a34a; }
+    .badge.warn { background: rgba(217, 119, 6, 0.2); color: #fbbf24; border: 1px solid #d97706; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+    }
+    button:active { transform: scale(0.98); }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warning); }
+    .btn-danger { background: var(--danger); }
+    .btn-secondary { background: #475569; }
+    .btn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 5px; }
+    input[type="text"], input[type="number"], textarea, select, input[type="file"] {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 125px; resize: vertical; line-height: 1.45; }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .preview-wrap {
+      background: #fff;
+      padding: 8px;
+      border-radius: 8px;
+      text-align: center;
+      margin-top: 8px;
+      overflow-x: auto;
+    }
+    canvas { max-width: 100%; height: auto; border: 1px dashed #cbd5e1; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; }
+    .checkbox-row input { width: 18px; height: 18px; }
+    .log {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      background: #0b1120;
+      padding: 10px;
+      border-radius: 8px;
+      max-height: 120px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+    .found-ip-chip {
+      display: inline-block;
+      background: #1d4ed8;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      margin: 6px 6px 0 0;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🖨️ Rongta RP326 — Wi-Fi + OTG Print App</h1>
+    <div class="sub">Direct TCP/IP Wi-Fi (Port 9100) + Auto Network Scanner + USB OTG</div>
+
+    <!-- Mode & Connection Card -->
+    <div class="card">
+      <div class="row-between">
+        <span id="bridgeBadge" class="badge warn">Checking Mode...</span>
+        <select id="connMode" onchange="toggleMode()" style="width:auto; padding:6px 10px;">
+          <option value="wifi" selected>📶 Wi-Fi / LAN (IP)</option>
+          <option value="otg">🔌 USB OTG Cable</option>
+        </select>
+      </div>
+
+      <!-- Wi-Fi Settings -->
+      <div id="wifiPanel">
+        <div class="grid-2">
+          <div>
+            <label for="printerIp">Printer IP Address:</label>
+            <input type="text" id="printerIp" value="192.168.1.87" placeholder="192.168.1.87" />
+          </div>
+          <div>
+            <label for="printerPort">Port:</label>
+            <input type="number" id="printerPort" value="9100" />
+          </div>
+        </div>
+
+        <div class="btn-grid">
+          <button class="btn-warning" onclick="scanWiFiPrinters()">🔍 Auto-Find Printer IP</button>
+          <button class="btn-primary" onclick="testWiFiConnection()">📡 Test Wi-Fi Ping</button>
+        </div>
+        <div id="scanResults" style="margin-top:6px;"></div>
+      </div>
+
+      <!-- OTG Settings -->
+      <div id="otgPanel" style="display:none; margin-top:10px;">
+        <button id="connectUsbBtn" style="width:100%;" onclick="connectUSB()">🔌 Connect USB OTG Printer</button>
+      </div>
+
+      <div class="btn-grid" style="grid-template-columns: repeat(4, 1fr); margin-top:10px;">
+        <button class="btn-secondary" style="padding:8px;" onclick="testPrint()">🧾 Test</button>
+        <button class="btn-secondary" style="padding:8px;" onclick="feedPaper()">⬇️ Feed</button>
+        <button class="btn-secondary" style="padding:8px;" onclick="cutPaper()">✂️ Cut</button>
+        <button class="btn-secondary" style="padding:8px;" onclick="openCashDrawer()">💵 Drawer</button>
+      </div>
+    </div>
+
+    <!-- Print Content Card -->
+    <div class="card">
+      <label for="printText" style="margin-top:0;">1. Bill / Hindi / English Text likhein:</label>
+      <textarea id="printText" oninput="renderPreview()">================================
+      BIG BOYS FASHION (BBF)
+================================
+Date: 11/12/2026
+Invoice: #1046
+
+Item                  Qty   Amt
+--------------------------------
+Cotton Shirt           1    799
+Denim Jeans            1   1299
+--------------------------------
+TOTAL:                    ₹2098
+================================
+   Dhanyawad! Dobara Padharein
+================================</textarea>
+
+      <div class="grid-equal">
+        <div>
+          <label for="fontSize">Font Size:</label>
+          <select id="fontSize" onchange="renderPreview()">
+            <option value="22">Small (22px)</option>
+            <option value="26" selected>Normal (26px)</option>
+            <option value="32">Medium (32px)</option>
+            <option value="40">Large (40px)</option>
+          </select>
+        </div>
+        <div>
+          <label for="textAlign">Alignment:</label>
+          <select id="textAlign" onchange="renderPreview()">
+            <option value="left" selected>Left</option>
+            <option value="center">Center</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="imageInput">2. Photo / QR / Receipt Image (Optional):</label>
+      <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" />
+      <div id="clearImgWrap" style="display:none; margin-top:6px;">
+        <button class="btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="clearImage()">❌ Remove Image</button>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="autoCut" checked />
+        <label for="autoCut" style="margin:0; color:#f8fafc;">Print ke baad paper cut karein</label>
+      </div>
+
+      <button class="btn-success" style="width:100%; padding:14px; font-size:1.05rem; margin-top:12px;" onclick="printReceipt()">
+        🖨️ PRINT NOW
+      </button>
+    </div>
+
+    <!-- Preview & Logs -->
+    <div class="card">
+      <label style="margin-top:0;">Live 80mm Preview:</label>
+      <div class="preview-wrap">
+        <canvas id="receiptCanvas" width="576" height="200"></canvas>
+      </div>
+      <div id="logBox" class="log">Ready...</div>
+    </div>
+  </div>
+
+  <script>
+    let usbDevice = null;
+    let outEndpoint = null;
+    let uploadedImg = null;
+    const PAPER_WIDTH = 576;
+
+    function log(msg) {
+      const box = document.getElementById('logBox');
+      const time = new Date().toLocaleTimeString();
+      box.innerHTML = `[${time}] ${msg}<br>` + box.innerHTML;
+    }
+
+    function hasAndroidBridge() {
+      return typeof window.AndroidPrinter !== 'undefined';
+    }
+
+    function checkEnvironment() {
+      const badge = document.getElementById('bridgeBadge');
+      const savedIp = localStorage.getItem('bbf_printer_ip');
+      if (savedIp) document.getElementById('printerIp').value = savedIp;
+
+      if (hasAndroidBridge()) {
+        badge.textContent = '● APK Wi-Fi Engine Active';
+        badge.className = 'badge ok';
+        log('Android APK Native Wi-Fi Socket Bridge ready.');
+      } else {
+        badge.textContent = '● Browser Mode (APK needed for Wi-Fi)';
+        badge.className = 'badge warn';
+        log('Browser mode: Wi-Fi TCP ke liye is file ko Android APK mein run karein.');
+      }
+    }
+
+    function toggleMode() {
+      const mode = document.getElementById('connMode').value;
+      document.getElementById('wifiPanel').style.display = mode === 'wifi' ? 'block' : 'none';
+      document.getElementById('otgPanel').style.display = mode === 'otg' ? 'block' : 'none';
+    }
+
+    // Helper: Uint8Array to Base64
+    function uint8ToBase64(u8Arr) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < u8Arr.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, u8Arr.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    // Send ESC/POS bytes via Wi-Fi (Android Bridge) or USB OTG
+    async function sendRawBytes(uint8Array) {
+      const mode = document.getElementById('connMode').value;
+
+      if (mode === 'wifi') {
+        const ip = document.getElementById('printerIp').value.trim();
+        const port = parseInt(document.getElementById('printerPort').value, 10) || 9100;
+        localStorage.setItem('bbf_printer_ip', ip);
+
+        if (!hasAndroidBridge()) {
+          alert('Browser direct TCP socket block karta hai. Wi-Fi se print karne ke liye is HTML ko diye gaye Android APK code mein run karein.');
+          return false;
+        }
+
+        log(`Wi-Fi sending ${uint8Array.length} bytes to ${ip}:${port}...`);
+        const b64 = uint8ToBase64(uint8Array);
+        const res = window.AndroidPrinter.sendBase64ToWiFi(ip, port, b64);
+        if (res === 'OK') {
+          log('✅ Wi-Fi Print Success!');
+          return true;
+        } else {
+          log('❌ Wi-Fi Error: ' + res);
+          alert('Wi-Fi Print Error: ' + res + '\n\nTip: "Auto-Find Printer IP" dabakar check karein ki printer ka IP badal toh nahi gaya.');
+          return false;
+        }
+      } else {
+        // USB OTG Mode
+        if (!usbDevice || outEndpoint === null) {
+          await connectUSB();
+          if (!usbDevice || outEndpoint === null) return false;
+        }
+        const CHUNK_SIZE = 4096;
+        for (let i = 0; i < uint8Array.length; i += CHUNK_SIZE) {
+          await usbDevice.transferOut(outEndpoint, uint8Array.slice(i, i + CHUNK_SIZE));
+        }
+        log('✅ OTG Print Success!');
+        return true;
+      }
+    }
+
+    // Auto Scan 192.168.1.1 - 192.168.1.254 on Port 9100
+    function scanWiFiPrinters() {
+      const resultsDiv = document.getElementById('scanResults');
+      if (!hasAndroidBridge()) {
+        alert('Auto-Scanner sirf Android APK ke andar kaam karta hai.');
+        return;
+      }
+      const currentIp = document.getElementById('printerIp').value.trim();
+      const parts = currentIp.split('.');
+      const subnet = parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}` : '192.168.1';
+
+      resultsDiv.innerHTML = `<span style="color:#fbbf24; font-size:0.85rem;">⏳ Scanning ${subnet}.1 to .254 (Port 9100)...</span>`;
+      log(`Scanning subnet ${subnet}.x for thermal printers...`);
+
+      setTimeout(() => {
+        const foundJson = window.AndroidPrinter.scanSubnet(subnet, 9100);
+        const list = JSON.parse(foundJson || '[]');
+        if (list.length === 0) {
+          resultsDiv.innerHTML = `<span style="color:#f87171; font-size:0.85rem;">❌ Koi printer nahi mila. Check karein ki mobile same Wi-Fi par hai aur Mobile Data OFF hai.</span>`;
+          log('Scan finished: No port 9100 device found.');
+        } else {
+          resultsDiv.innerHTML = `<div style="font-size:0.85rem; color:#4ade80;">✅ Printer mila (tap karke select karein):</div>`;
+          list.forEach(ip => {
+            const btn = document.createElement('span');
+            btn.className = 'found-ip-chip';
+            btn.textContent = ip;
+            btn.onclick = () => {
+              document.getElementById('printerIp').value = ip;
+              localStorage.setItem('bbf_printer_ip', ip);
+              log(`Selected Printer IP: ${ip}`);
+            };
+            resultsDiv.appendChild(btn);
+          });
+          document.getElementById('printerIp').value = list[0];
+          localStorage.setItem('bbf_printer_ip', list[0]);
+          log(`Found & Auto-selected IP: ${list[0]}`);
+        }
+      }, 100);
+    }
+
+    function testWiFiConnection() {
+      const ip = document.getElementById('printerIp').value.trim();
+      const port = parseInt(document.getElementById('printerPort').value, 10) || 9100;
+      if (!hasAndroidBridge()) {
+        alert('APK mode mein run karein.');
+        return;
+      }
+      const res = window.AndroidPrinter.testConnection(ip, port);
+      if (res === 'OK') {
+        log(`✅ Connected to ${ip}:${port}!`);
+        alert(`Success! Printer (${ip}:${port}) Wi-Fi se jud gaya hai.`);
+      } else {
+        log(`❌ Ping failed (${ip}:${port}): ${res}`);
+        alert(`Connect nahi hua (${ip}:${port}): ${res}`);
+      }
+    }
+
+    async function connectUSB() {
+      if (!navigator.usb) {
+        alert('WebUSB supported nahi hai.');
+        return;
+      }
+      try {
+        usbDevice = await navigator.usb.requestDevice({ filters: [] });
+        await usbDevice.open();
+        if (usbDevice.configuration === null) await usbDevice.selectConfiguration(1);
+        for (const iface of usbDevice.configuration.interfaces) {
+          for (const alt of iface.alternates) {
+            const ep = alt.endpoints.find(e => e.direction === 'out' && e.type === 'bulk');
+            if (ep) {
+              await usbDevice.claimInterface(iface.interfaceNumber);
+              outEndpoint = ep.endpointNumber;
+              document.getElementById('connectUsbBtn').textContent = '✅ USB Connected';
+              log('USB OTG Connected.');
+              return;
+            }
+          }
+        }
+      } catch (err) {
+        log('USB Error: ' + err.message);
+      }
+    }
+
+    function handleImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImg = img;
+          document.getElementById('clearImgWrap').style.display = 'block';
+          renderPreview();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage() {
+      uploadedImg = null;
+      document.getElementById('imageInput').value = '';
+      document.getElementById('clearImgWrap').style.display = 'none';
+      renderPreview();
+    }
+
+    function wrapText(ctx, text, maxWidth) {
+      const rawLines = text.split('\n');
+      const wrapped = [];
+      for (const raw of rawLines) {
+        if (raw.trim() === '') { wrapped.push(''); continue; }
+        let line = '';
+        for (const word of raw.split(' ')) {
+          const test = line + (line ? ' ' : '') + word;
+          if (ctx.measureText(test).width > maxWidth && line !== '') {
+            wrapped.push(line);
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        wrapped.push(line);
+      }
+      return wrapped;
+    }
+
+    function renderPreview() {
+      const canvas = document.getElementById('receiptCanvas');
+      const ctx = canvas.getContext('2d');
+      const text = document.getElementById('printText').value;
+      const fontSize = parseInt(document.getElementById('fontSize').value, 10);
+      const align = document.getElementById('textAlign').value;
+
+      const padding = 16;
+      const usableWidth = PAPER_WIDTH - padding * 2;
+      ctx.font = `bold ${fontSize}px "Noto Sans Devanagari", monospace, sans-serif`;
+
+      const lines = text.trim() ? wrapText(ctx, text, usableWidth) : [];
+      const lineHeight = Math.round(fontSize * 1.35);
+      let imgDrawHeight = 0;
+      if (uploadedImg) {
+        imgDrawHeight = Math.round(uploadedImg.height * (usableWidth / uploadedImg.width)) + 16;
+      }
+
+      canvas.width = PAPER_WIDTH;
+      canvas.height = Math.max(80, padding * 2 + lines.length * lineHeight + imgDrawHeight);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#000000';
+      ctx.font = `bold ${fontSize}px "Noto Sans Devanagari", monospace, sans-serif`;
+      ctx.textBaseline = 'top';
+
+      let y = padding;
+      for (const line of lines) {
+        let x = padding;
+        if (align === 'center') {
+          x = Math.max(padding, (PAPER_WIDTH - ctx.measureText(line).width) / 2);
+        }
+        ctx.fillText(line, x, y);
+        y += lineHeight;
+      }
+
+      if (uploadedImg) {
+        if (lines.length > 0) y += 8;
+        const h = Math.round(uploadedImg.height * (usableWidth / uploadedImg.width));
+        ctx.drawImage(uploadedImg, padding, y, usableWidth, h);
+      }
+    }
+
+    function canvasToEscPosRaster(canvas) {
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+      const imgData = ctx.getImageData(0, 0, width, height).data;
+      const bytesPerRow = width / 8;
+      const rasterData = new Uint8Array(bytesPerRow * height);
+
+      for (let y = 0; y < height; y++) {
+        for (let xByte = 0; xByte < bytesPerRow; xByte++) {
+          let byte = 0;
+          for (let bit = 0; bit < 8; bit++) {
+            const x = xByte * 8 + bit;
+            const idx = (y * width + x) * 4;
+            const gray = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+            if (imgData[idx + 3] > 128 && gray < 165) byte |= (1 << (7 - bit));
+          }
+          rasterData[y * bytesPerRow + xByte] = byte;
+        }
+      }
+
+      const header = new Uint8Array([
+        0x1B, 0x40,
+        0x1D, 0x76, 0x30, 0x00,
+        bytesPerRow & 0xFF, (bytesPerRow >> 8) & 0xFF,
+        height & 0xFF, (height >> 8) & 0xFF
+      ]);
+
+      const feedAndCut = document.getElementById('autoCut').checked
+        ? new Uint8Array([0x1B, 0x64, 0x04, 0x1D, 0x56, 0x00])
+        : new Uint8Array([0x1B, 0x64, 0x04]);
+
+      const payload = new Uint8Array(header.length + rasterData.length + feedAndCut.length);
+      payload.set(header, 0);
+      payload.set(rasterData, header.length);
+      payload.set(feedAndCut, header.length + rasterData.length);
+      return payload;
+    }
+
+    async function printReceipt() {
+      renderPreview();
+      const payload = canvasToEscPosRaster(document.getElementById('receiptCanvas'));
+      await sendRawBytes(payload);
+    }
+
+    async function testPrint() {
+      const enc = new TextEncoder();
+      const data = new Uint8Array([
+        0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1D, 0x21, 0x11,
+        ...enc.encode('WI-FI PRINT OK!\n'),
+        0x1D, 0x21, 0x00,
+        ...enc.encode('Rongta RP326 Connected\n\n\n\n'),
+        0x1D, 0x56, 0x00
+      ]);
+      await sendRawBytes(data);
+    }
+
+    async function feedPaper() { await sendRawBytes(new Uint8Array([0x1B, 0x64, 0x04])); }
+    async function cutPaper() { await sendRawBytes(new Uint8Array([0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00])); }
+    async function openCashDrawer() { await sendRawBytes(new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA])); }
+
+    window.onload = () => {
+      checkEnvironment();
+      renderPreview();
+    };
+  </script>
+</body>
+</html>
