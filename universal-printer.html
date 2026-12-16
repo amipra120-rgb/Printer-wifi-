@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Universal Thermal Printer — Wi-Fi & LAN Auto-Connect</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card2: #273449;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding-bottom: 40px;
+  }
+  .header {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px;
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .header h1 {
+    margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+  }
+  .badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600;
+    background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4);
+  }
+  .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  .card-title {
+    font-size: 14px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin: 0 0 12px 0; display: flex; justify-content: space-between; align-items: center;
+  }
+  .net-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card2); padding: 10px 12px; border-radius: 10px;
+    font-size: 13px; margin-bottom: 12px; border: 1px solid var(--border);
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px;
+  }
+  .dot.green { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .dot.red { background: var(--danger); }
+  .dot.amber { background: var(--warn); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .btn {
+    width: 100%; border: none; border-radius: 10px; padding: 13px 16px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-success { background: var(--success); color: #06281e; }
+  .btn-warn { background: var(--warn); color: #271700; }
+  .btn-outline {
+    background: transparent; color: var(--text); border: 1px solid var(--border);
+    padding: 10px 12px; font-size: 13px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  .printer-item {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .printer-item.active {
+    border-color: var(--success); background: rgba(16, 185, 129, 0.1);
+  }
+  .printer-info h4 { margin: 0 0 4px 0; font-size: 15px; }
+  .printer-info p { margin: 0; font-size: 12px; color: var(--muted); }
+  .connect-btn {
+    background: var(--primary); color: #fff; border: none; border-radius: 8px;
+    padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .printer-item.active .connect-btn {
+    background: var(--success); color: #052e16;
+  }
+
+  .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  input, select, textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 11px 12px; font-size: 14px; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--primary); }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+
+  .switch-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(51,65,85,0.5); font-size: 14px;
+  }
+  .switch-row:last-child { border-bottom: none; }
+
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; color: #fff; border: 1px solid var(--primary);
+    padding: 11px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 99;
+    max-width: 92vw; text-align: center; display: none;
+  }
+  .spinner {
+    width: 16px; height: 16px; border: 2.5px solid rgba(255,255,255,0.3);
+    border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .preview-box {
+    background: #fff; color: #000; border-radius: 8px; padding: 10px;
+    margin-top: 10px; text-align: center; overflow-x: auto;
+  }
+  canvas { max-width: 100%; height: auto; border: 1px dashed #cbd5e1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🖨️ Universal Printer</h1>
+  <span class="badge" id="modeBadge">Checking...</span>
+</div>
+
+<div class="container">
+
+  <!-- 1. Network & Auto-Discovery Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. Wi-Fi / LAN Auto-Scanner</span>
+      <span id="scanTimer" style="font-size:12px;color:#93c5fd;"></span>
+    </div>
+
+    <div class="net-bar">
+      <div>
+        <span class="dot red" id="netDot"></span>
+        <span id="netStatusText">Network check ho raha hai...</span>
+      </div>
+      <button class="btn-outline" style="width:auto;padding:5px 10px;font-size:12px;" onclick="refreshNetwork()">Refresh</button>
+    </div>
+
+    <button class="btn btn-primary" id="scanBtn" onclick="startScan()">
+      <span id="scanBtnIcon">🔍</span>
+      <span id="scanBtnText">Network par Sabhi Printers Dhundhein</span>
+    </button>
+
+    <div id="printerList" style="margin-top:14px;"></div>
+  </div>
+
+  <!-- 2. Connected / Manual Printer Card -->
+  <div class="card">
+    <div class="card-title">
+      <span>2. Connected Printer & Manual IP</span>
+      <span id="connStatusBadge" style="color:var(--warn);font-size:12px;">Not Connected</span>
+    </div>
+
+    <div class="input-row">
+      <div style="flex:2;">
+        <label>Printer IP Address</label>
+        <input type="text" id="manualIp" placeholder="e.g. 192.168.1.87" inputmode="decimal">
+      </div>
+      <div style="flex:1;">
+        <label>Port</label>
+        <input type="number" id="manualPort" value="9100" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <button class="btn btn-outline" onclick="testManualConnection()">📡 Test Ping</button>
+      <button class="btn btn-success" onclick="saveAndConnectManual()">✅ Connect & Save</button>
+    </div>
+  </div>
+
+  <!-- 3. Universal Print & Hardware Control -->
+  <div class="card">
+    <div class="card-title">
+      <span>3. Test Print & Cash Drawer</span>
+      <select id="paperWidth" style="width:auto;padding:4px 8px;font-size:12px;" onchange="renderPreview()">
+        <option value="576">80mm (3 Inch)</option>
+        <option value="384">58mm (2 Inch)</option>
+      </select>
+    </div>
+
+    <label>Print Text (Hindi / English / Bill Slip)</label>
+    <textarea id="printText" rows="5" oninput="renderPreview()">================================
+      UNIVERSAL PRINTER TEST
+================================
+Status : Wi-Fi / LAN Connected
+Support: Hindi + English + QR
+Printer: Any ESC/POS 80mm/58mm
+--------------------------------
+Dhanyavaad! Sab kuch sahi hai.
+================================</textarea>
+
+    <div style="margin-top:10px;">
+      <div class="switch-row">
+        <span>हिंदी / HD Raster Mode (Recommended)</span>
+        <input type="checkbox" id="optRaster" checked style="width:20px;height:20px;">
+      </div>
+      <div class="switch-row">
+        <span>Auto Paper Cut (Print ke baad)</span>
+        <input type="checkbox" id="optCut" checked style="width:20px;height:20px;">
+      </div>
+      <div class="switch-row">
+        <span>Cash Drawer Open (RJ11)</span>
+        <input type="checkbox" id="optDrawer" style="width:20px;height:20px;">
+      </div>
+    </div>
+
+    <div class="preview-box">
+      <div style="font-size:11px;color:#64748b;margin-bottom:4px;">Live Receipt Preview</div>
+      <canvas id="receiptCanvas"></canvas>
+    </div>
+
+    <div class="grid-2" style="margin-top:12px;">
+      <button class="btn btn-primary" id="printBtn" onclick="printReceipt()">🖨️ Print Slip</button>
+      <button class="btn btn-warn" onclick="kickDrawerOnly()">💵 Open Drawer</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const isAndroidNative = typeof window.AndroidPrinter !== 'undefined';
+  let foundPrinters = [];
+  let activePrinter = null;
+  let scanInterval = null;
+
+  function showToast(msg, duration = 3200) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = 'none'; }, duration);
+  }
+
+  function initApp() {
+    document.getElementById('modeBadge').textContent = isAndroidNative ? 'Native TCP Engine' : 'Browser Mode';
+
+    // Load saved printer
+    try {
+      const saved = JSON.parse(localStorage.getItem('universal_active_printer') || 'null');
+      if (saved && saved.ip) {
+        activePrinter = saved;
+        document.getElementById('manualIp').value = saved.ip;
+        document.getElementById('manualPort').value = saved.port || 9100;
+        updateConnectedUI();
+      }
+      const savedList = JSON.parse(localStorage.getItem('universal_found_printers') || '[]');
+      if (Array.isArray(savedList) && savedList.length > 0) {
+        foundPrinters = savedList;
+        renderPrinterList();
+      }
+    } catch (e) {}
+
+    refreshNetwork();
+    renderPreview();
+
+    // Auto-scan on launch if in Android APK
+    if (isAndroidNative) {
+      setTimeout(() => startScan(), 400);
+    }
+  }
+
+  function refreshNetwork() {
+    const dot = document.getElementById('netDot');
+    const txt = document.getElementById('netStatusText');
+
+    if (isAndroidNative) {
+      try {
+        const info = JSON.parse(window.AndroidPrinter.getNetworkInfo());
+        if (info.connected) {
+          dot.className = 'dot green';
+          txt.innerHTML = `Connected: <b>${info.deviceIp}</b> (${info.subnet})`;
+        } else {
+          dot.className = 'dot red';
+          txt.textContent = 'Wi-Fi / LAN disconnected! Phone Wi-Fi on karein.';
+        }
+      } catch (e) {
+        dot.className = 'dot amber';
+        txt.textContent = 'Network status check error';
+      }
+    } else {
+      dot.className = navigator.onLine ? 'dot green' : 'dot red';
+      txt.textContent = navigator.onLine ? 'Browser Online (Full scan ke liye APK install karein)' : 'Offline';
+    }
+  }
+
+  function startScan() {
+    refreshNetwork();
+    const scanBtn = document.getElementById('scanBtn');
+    const scanBtnIcon = document.getElementById('scanBtnIcon');
+    const scanBtnText = document.getElementById('scanBtnText');
+    const scanTimer = document.getElementById('scanTimer');
+
+    foundPrinters = [];
+    renderPrinterList();
+
+    scanBtn.disabled = true;
+    scanBtnIcon.innerHTML = '<div class="spinner"></div>';
+    scanBtnText.textContent = 'Poore Network me Printers Dhundh Rahe Hain...';
+
+    let sec = 0;
+    clearInterval(scanInterval);
+    scanInterval = setInterval(() => {
+      sec++;
+      scanTimer.textContent = sec + 's';
+    }, 1000);
+
+    if (isAndroidNative) {
+      window.AndroidPrinter.startAutoScan();
+    } else {
+      // Browser fallback simulation/probe on common IP
+      setTimeout(() => {
+        window.onScanFinished('Browser security raw TCP scan block karti hai. GitHub se APK banakar chalayein.');
+      }, 1200);
+    }
+  }
+
+  // Callback from Android Java
+  window.onPrinterFound = function(printer) {
+    const exists = foundPrinters.find(p => p.ip === printer.ip && p.port === printer.port);
+    if (!exists) {
+      foundPrinters.push(printer);
+      localStorage.setItem('universal_found_printers', JSON.stringify(foundPrinters));
+      renderPrinterList();
+
+      // Auto-connect if no active printer is set yet, or if it matches saved IP
+      if (!activePrinter || (activePrinter.ip === printer.ip && activePrinter.port === printer.port)) {
+        selectPrinter(printer.ip, printer.port, printer.name, true);
+      }
+    }
+  };
+
+  // Callback from Android Java
+  window.onScanFinished = function(errorMsg) {
+    clearInterval(scanInterval);
+    const scanBtn = document.getElementById('scanBtn');
+    const scanBtnIcon = document.getElementById('scanBtnIcon');
+    const scanBtnText = document.getElementById('scanBtnText');
+    document.getElementById('scanTimer').textContent = '';
+
+    scanBtn.disabled = false;
+    scanBtnIcon.textContent = '🔍';
+    scanBtnText.textContent = 'Dobara Scan Karein';
+
+    if (errorMsg) {
+      showToast(errorMsg, 4500);
+    } else if (foundPrinters.length === 0) {
+      showToast('Koi printer nahi mila. Check karein ki printer aur phone same Wi-Fi/Router par hain.', 4500);
+      renderPrinterList(true);
+    } else {
+      showToast(`${foundPrinters.length} Thermal Printer mil gaya!`);
+    }
+  };
+
+  function renderPrinterList(emptySearched = false) {
+    const container = document.getElementById('printerList');
+    if (foundPrinters.length === 0) {
+      if (emptySearched) {
+        container.innerHTML = `
+          <div style="text-align:center;padding:14px;background:var(--bg);border-radius:10px;font-size:13px;color:var(--muted);">
+            Koi thermal printer auto-detect nahi hua.<br>
+            1. Printer ON aur LAN/Wi-Fi connected rakhein.<br>
+            2. Router ke LAN 1 ya LAN 2 port me cable lagayein.<br>
+            3. Ya neeche Manual IP daal kar Connect karein.
+          </div>`;
+      } else {
+        container.innerHTML = '';
+      }
+      return;
+    }
+
+    container.innerHTML = foundPrinters.map(p => {
+      const isAct = activePrinter && activePrinter.ip === p.ip && Number(activePrinter.port) === Number(p.port);
+      return `
+        <div class="printer-item ${isAct ? 'active' : ''}">
+          <div class="printer-info">
+            <h4>🖨️ ${escapeHtml(p.name || 'Thermal Printer')}</h4>
+            <p>IP: <b>${escapeHtml(p.ip)}</b> : ${p.port} • ${escapeHtml(p.protocol || 'RAW')} (${p.ping || 10}ms)</p>
+          </div>
+          <button class="connect-btn" onclick="selectPrinter('${escapeHtml(p.ip)}', ${p.port}, '${escapeHtml(p.name || 'Thermal Printer')}')">
+            ${isAct ? '✓ Connected' : 'Connect'}
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function selectPrinter(ip, port, name, silent = false) {
+    activePrinter = { ip: ip.trim(), port: Number(port) || 9100, name: name || ('Printer ' + ip) };
+    localStorage.setItem('universal_active_printer', JSON.stringify(activePrinter));
+    document.getElementById('manualIp').value = activePrinter.ip;
+    document.getElementById('manualPort').value = activePrinter.port;
+    updateConnectedUI();
+    renderPrinterList();
+    if (!silent) {
+      showToast(`Connected: ${activePrinter.ip}:${activePrinter.port}`);
+      if (isAndroidNative) {
+        window.AndroidPrinter.testConnection(activePrinter.ip, activePrinter.port);
+      }
+    }
+  }
+
+  function updateConnectedUI() {
+    const badge = document.getElementById('connStatusBadge');
+    if (activePrinter && activePrinter.ip) {
+      badge.style.color = 'var(--success)';
+      badge.textContent = `● ${activePrinter.ip}:${activePrinter.port}`;
+    } else {
+      badge.style.color = 'var(--warn)';
+      badge.textContent = 'Not Connected';
+    }
+  }
+
+  function testManualConnection() {
+    const ip = document.getElementById('manualIp').value.trim();
+    const port = Number(document.getElementById('manualPort').value) || 9100;
+    if (!ip) { showToast('Pehle IP address daalein'); return; }
+    if (isAndroidNative) {
+      showToast(`Testing ${ip}:${port}...`);
+      window.AndroidPrinter.testConnection(ip, port);
+    } else {
+      showToast('Android APK me direct TCP ping test kaam karta hai.');
+    }
+  }
+
+  function saveAndConnectManual() {
+    const ip = document.getElementById('manualIp').value.trim();
+    const port = Number(document.getElementById('manualPort').value) || 9100;
+    if (!ip) { showToast('Valid IP address daalein'); return; }
+    selectPrinter(ip, port, 'Manual Printer (' + ip + ')');
+  }
+
+  window.onTestResult = function(success, msg) {
+    showToast(success ? '✅ ' + msg : '❌ ' + msg, 3800);
+  };
+
+  window.onPrintResult = function(success, msg) {
+    document.getElementById('printBtn').disabled = false;
+    showToast(success ? '✅ ' + msg : '❌ ' + msg, 3800);
+  };
+
+  window.onSharedTextReceived = function(text) {
+    if (text) {
+      document.getElementById('printText').value = text;
+      renderPreview();
+      showToast('Shared text load ho gaya! Print dabaye.');
+    }
+  };
+
+  function renderPreview() {
+    const canvas = document.getElementById('receiptCanvas');
+    const width = Number(document.getElementById('paperWidth').value) || 576;
+    const text = document.getElementById('printText').value || '';
+    const lines = text.split('\n');
+
+    const fontSize = width >= 576 ? 24 : 20;
+    const lineHeight = Math.round(fontSize * 1.38);
+    const pad = 16;
+
+    const ctx = canvas.getContext('2d');
+    ctx.font = `bold ${fontSize}px monospace, sans-serif`;
+
+    // Word wrap lines to fit width
+    const wrapped = [];
+    const maxW = width - pad * 2;
+    for (const rawLine of lines) {
+      if (rawLine.length === 0) { wrapped.push(''); continue; }
+      let current = '';
+      for (const ch of rawLine) {
+        if (ctx.measureText(current + ch).width > maxW) {
+          wrapped.push(current);
+          current = ch;
+        } else {
+          current += ch;
+        }
+      }
+      wrapped.push(current);
+    }
+
+    canvas.width = width;
+    canvas.height = Math.max(100, wrapped.length * lineHeight + pad * 2);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#000000';
+    ctx.font = `bold ${fontSize}px monospace, sans-serif`;
+    ctx.textBaseline = 'top';
+
+    wrapped.forEach((line, idx) => {
+      ctx.fillText(line, pad, pad + idx * lineHeight);
+    });
+  }
+
+  function printReceipt() {
+    const ip = document.getElementById('manualIp').value.trim();
+    const port = Number(document.getElementById('manualPort').value) || 9100;
+    if (!ip) { showToast('Pehle kisi printer se connect karein!'); return; }
+
+    const useRaster = document.getElementById('optRaster').checked;
+    const cutPaper = document.getElementById('optCut').checked;
+    const openDrawer = document.getElementById('optDrawer').checked;
+
+    if (!isAndroidNative) {
+      showToast('Print bhejne ke liye is project ka Android APK install karein.');
+      return;
+    }
+
+    document.getElementById('printBtn').disabled = true;
+    showToast('Printer ko data bhej rahe hain...');
+
+    if (useRaster) {
+      renderPreview();
+      const canvas = document.getElementById('receiptCanvas');
+      const dataUrl = canvas.toDataURL('image/png');
+      window.AndroidPrinter.printBitmapBase64(ip, port, dataUrl, cutPaper, openDrawer);
+    } else {
+      const text = document.getElementById('printText').value || '';
+      const bytes = buildRawEscPosBytes(text, cutPaper, openDrawer);
+      const b64 = uint8ToBase64(bytes);
+      window.AndroidPrinter.sendRawBase64(ip, port, b64);
+    }
+  }
+
+  function kickDrawerOnly() {
+    const ip = document.getElementById('manualIp').value.trim();
+    const port = Number(document.getElementById('manualPort').value) || 9100;
+    if (!ip) { showToast('Pehle printer IP connect karein!'); return; }
+    if (!isAndroidNative) { showToast('Android APK me Cash Drawer kaam karta hai.'); return; }
+
+    // ESC @ + Pin 2 & Pin 5 drawer kick
+    const cmd = new Uint8Array([0x1B, 0x40, 0x1B, 0x70, 0x00, 0x19, 0xFA, 0x1B, 0x70, 0x01, 0x19, 0xFA]);
+    window.AndroidPrinter.sendRawBase64(ip, port, uint8ToBase64(cmd));
+  }
+
+  function buildRawEscPosBytes(text, cut, drawer) {
+    const encoder = new TextEncoder();
+    const txtBytes = encoder.encode(text + '\n\n\n\n');
+    const chunks = [new Uint8Array([0x1B, 0x40]), txtBytes];
+    if (cut) chunks.push(new Uint8Array([0x1D, 0x56, 0x42, 0x00]));
+    if (drawer) chunks.push(new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA, 0x1B, 0x70, 0x01, 0x19, 0xFA]));
+
+    const totalLen = chunks.reduce((a, b) => a + b.length, 0);
+    const out = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+
+  function uint8ToBase64(u8Arr) {
+    let bin = '';
+    for (let i = 0; i < u8Arr.length; i++) {
+      bin += String.fromCharCode(u8Arr[i]);
+    }
+    return btoa(bin);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  window.addEventListener('DOMContentLoaded', initApp);
+</script>
+</body>
+</html>
